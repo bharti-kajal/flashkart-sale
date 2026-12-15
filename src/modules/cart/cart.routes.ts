@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { reserveStock } from '../services/reservation.service.js';
+import { reserveStock } from '../reservation/reservation.service.js';
 
 const reserveBodySchema = z.object({
     userId: z.coerce.number().int().positive(),

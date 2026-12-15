@@ -6,13 +6,31 @@ import rateLimit from '@fastify/rate-limit';
 import { AppDataSource } from './config/database.js';
 import { connectRedis, disconnectRedis, redisClient } from './config/redis.js';
 import { registerErrorHandler } from './middleware/error-handler.js';
-import { registerCartRoutes } from './routes/cart.routes.js';
-import { registerProductRoutes } from './routes/product.routes.js';
-import { startReservationExpirySweeper, warmProductStockCache } from './services/reservation.service.js';
+import { startReservationExpirySweeper, warmProductStockCache } from './modules/reservation/reservation.service.js';
+import { registerRoutes } from './routes/index.js';
 
 const app = Fastify({ logger: true });
 
 registerErrorHandler(app);
+
+const checkPostgres = async (): Promise<boolean> => {
+    if (!AppDataSource.isInitialized) return false;
+    try {
+        await AppDataSource.query('SELECT 1');
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+const checkRedis = async (): Promise<boolean> => {
+    if (!redisClient.isOpen) return false;
+    try {
+        return (await redisClient.ping()) === 'PONG';
+    } catch {
+        return false;
+    }
+};
 
 const startServer = async (): Promise<void> => {
     let stopSweeper: (() => void) | undefined;
@@ -32,17 +50,19 @@ const startServer = async (): Promise<void> => {
         });
 
         app.get('/health', async (_req, reply) => {
-            const dbOk = AppDataSource.isInitialized;
-            const redisOk = redisClient.isOpen && (await redisClient.ping()) === 'PONG';
-            return reply.status(dbOk && redisOk ? 200 : 503).send({
-                status: dbOk && redisOk ? 'ok' : 'degraded',
-                postgres: dbOk ? 'up' : 'down',
-                redis: redisOk ? 'up' : 'down',
+            const [postgresUp, redisUp] = await Promise.all([checkPostgres(), checkRedis()]);
+            const healthy = postgresUp && redisUp;
+
+            return reply.status(healthy ? 200 : 503).send({
+                status: healthy ? 'ok' : 'degraded',
+                postgres: postgresUp ? 'up' : 'down',
+                redis: redisUp ? 'up' : 'down',
+                uptimeSeconds: Math.floor(process.uptime()),
+                timestamp: new Date().toISOString(),
             });
         });
 
-        await app.register(registerProductRoutes);
-        await app.register(registerCartRoutes);
+        await app.register(registerRoutes);
 
         const shutdown = async (signal: string): Promise<void> => {
             app.log.info(`Received ${signal}, shutting down...`);

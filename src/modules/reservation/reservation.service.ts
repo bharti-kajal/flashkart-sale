@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import { AppDataSource } from '../config/database.js';
-import { REDIS_KEYS, RESERVATION_TTL_SECONDS, redisClient } from '../config/redis.js';
-import { AppError } from '../middleware/error-handler.js';
-import { RELEASE_RESERVATION_LUA, RESERVE_STOCK_LUA } from '../redis/reservation.scripts.js';
+import { AppDataSource } from '../../config/database.js';
+import { REDIS_KEYS, RESERVATION_TTL_SECONDS, redisClient } from '../../config/redis.js';
+import { AppError } from '../../middleware/error-handler.js';
+import { RELEASE_RESERVATION_LUA, RESERVE_STOCK_LUA } from '../../redis/reservation.scripts.js';
 
 export interface ReserveStockInput {
     userId: number;

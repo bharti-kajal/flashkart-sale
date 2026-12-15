@@ -1,8 +1,8 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AppDataSource } from '../config/database.js';
-import { REDIS_KEYS, redisClient } from '../config/redis.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppDataSource } from '../../config/database.js';
+import { REDIS_KEYS, redisClient } from '../../config/redis.js';
+import { AppError } from '../../middleware/error-handler.js';
 
 const PRODUCT_CACHE_TTL_SECONDS = 60;
 const paramsSchema = z.object({ id: z.coerce.number().int().positive() });
