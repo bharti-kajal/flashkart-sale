@@ -5,7 +5,9 @@ import {
     Column,
     CreateDateColumn,
     UpdateDateColumn,
-    OneToMany
+    OneToMany,
+    Check,
+    VersionColumn
 } from 'typeorm';
 
 import { CartItem } from './cart-item.entity.js';
@@ -13,6 +15,10 @@ import { Reservation } from './reservation.entity.js';
 import { OrderItem } from './order-item.entity.js';
 
 @Entity('products')
+@Check('"price" >= 0')
+@Check('"stock" >= 0')
+@Check('"reserved_stock" >= 0')
+@Check('"sold_stock" >= 0')
 export class Product {
 
     @PrimaryGeneratedColumn()
@@ -30,6 +36,15 @@ export class Product {
     @Column({ type: 'integer', default: 0 })
     stock!: number;
 
+    @Column({ name: 'reserved_stock', type: 'integer', default: 0 })
+    reservedStock!: number;
+
+    @Column({ name: 'sold_stock', type: 'integer', default: 0 })
+    soldStock!: number;
+
+    @VersionColumn()
+    version!: number;
+
     @OneToMany(() => CartItem, item => item.product)
     cartItems!: CartItem[];
 
@@ -39,9 +54,9 @@ export class Product {
     @OneToMany(() => OrderItem, item => item.product)
     orderItems!: OrderItem[];
 
-    @CreateDateColumn()
+    @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt!: Date;
 
-    @UpdateDateColumn()
+    @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
     updatedAt!: Date;
 }

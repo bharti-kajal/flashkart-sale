@@ -5,21 +5,31 @@ import {
     Column,
     ManyToOne,
     OneToMany,
+    OneToOne,
     JoinColumn,
     CreateDateColumn,
-    UpdateDateColumn
+    UpdateDateColumn,
+    Index,
+    Unique,
+    Check
 } from 'typeorm';
 
 import { User } from './user.entity.js';
 import { OrderItem } from './order-item.entity.js';
+import { Reservation } from './reservation.entity.js';
 
 export enum OrderStatus {
     PENDING = 'PENDING',
     CONFIRMED = 'CONFIRMED',
+    FAILED = 'FAILED',
     CANCELLED = 'CANCELLED'
 }
 
 @Entity('orders')
+@Unique(['userId', 'idempotencyKey'])
+@Index(['userId', 'createdAt'])
+@Index(['status'])
+@Check('"total_amount" >= 0')
 export class Order {
 
     @PrimaryGeneratedColumn()
@@ -33,6 +43,19 @@ export class Order {
     })
     @JoinColumn({ name: 'user_id' })
     user!: User;
+
+    @Column({ name: 'reservation_id', type: 'integer', nullable: true })
+    reservationId!: number | null;
+
+    @OneToOne(() => Reservation, {
+        nullable: true,
+        onDelete: 'RESTRICT'
+    })
+    @JoinColumn({ name: 'reservation_id' })
+    reservation!: Reservation | null;
+
+    @Column({ name: 'idempotency_key', type: 'varchar', length: 128 })
+    idempotencyKey!: string;
 
     @Column({
         name: 'total_amount',
@@ -52,9 +75,9 @@ export class Order {
     @OneToMany(() => OrderItem, item => item.order)
     items!: OrderItem[];
 
-    @CreateDateColumn()
+    @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt!: Date;
 
-    @UpdateDateColumn()
+    @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
     updatedAt!: Date;
 }

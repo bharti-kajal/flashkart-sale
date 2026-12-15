@@ -7,7 +7,9 @@ import {
     JoinColumn,
     CreateDateColumn,
     UpdateDateColumn,
-    Unique
+    Unique,
+    Index,
+    Check
 } from 'typeorm';
 
 import { Cart } from './cart.entity.js';
@@ -15,6 +17,9 @@ import { Product } from './product.entity.js';
 
 @Entity('cart_items')
 @Unique(['cartId', 'productId'])
+@Index(['productId'])
+@Check('"quantity" > 0')
+@Check('"price" >= 0')
 export class CartItem {
 
     @PrimaryGeneratedColumn()
@@ -44,9 +49,9 @@ export class CartItem {
     @Column({ type: 'decimal', precision: 10, scale: 2 })
     price!: string;
 
-    @CreateDateColumn()
+    @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt!: Date;
 
-    @UpdateDateColumn()
+    @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
     updatedAt!: Date;
 }

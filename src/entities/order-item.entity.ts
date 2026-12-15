@@ -6,7 +6,9 @@ import {
     ManyToOne,
     JoinColumn,
     CreateDateColumn,
-    Unique
+    Unique,
+    Index,
+    Check
 } from 'typeorm';
 
 import { Order } from './order.entity.js';
@@ -14,6 +16,9 @@ import { Product } from './product.entity.js';
 
 @Entity('order_items')
 @Unique(['orderId', 'productId'])
+@Index(['productId'])
+@Check('"quantity" > 0')
+@Check('"price" >= 0')
 export class OrderItem {
 
     @PrimaryGeneratedColumn()
@@ -43,6 +48,6 @@ export class OrderItem {
     @Column({ type: 'decimal', precision: 10, scale: 2 })
     price!: string;
 
-    @CreateDateColumn()
+    @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt!: Date;
 }

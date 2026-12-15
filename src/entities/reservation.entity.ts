@@ -7,7 +7,8 @@ import {
     JoinColumn,
     CreateDateColumn,
     UpdateDateColumn,
-    Index
+    Index,
+    Check
 } from 'typeorm';
 
 import { User } from './user.entity.js';
@@ -22,6 +23,9 @@ export enum ReservationStatus {
 
 @Entity('reservations')
 @Index(['productId', 'status', 'expiresAt'])
+@Index(['userId', 'status'])
+@Index(['userId', 'productId', 'status'])
+@Check('"quantity" > 0')
 export class Reservation {
 
     @PrimaryGeneratedColumn()
@@ -58,9 +62,9 @@ export class Reservation {
     @Column({ name: 'expires_at', type: 'timestamptz' })
     expiresAt!: Date;
 
-    @CreateDateColumn()
+    @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt!: Date;
 
-    @UpdateDateColumn()
+    @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
     updatedAt!: Date;
 }

@@ -7,7 +7,8 @@ import {
     OneToMany,
     CreateDateColumn,
     UpdateDateColumn,
-    JoinColumn
+    JoinColumn,
+    Index
 } from 'typeorm';
 
 import { User } from './user.entity.js';
@@ -20,6 +21,7 @@ export enum CartStatus {
 }
 
 @Entity('carts')
+@Index(['userId', 'status'])
 export class Cart {
 
     @PrimaryGeneratedColumn()
@@ -44,9 +46,9 @@ export class Cart {
     @OneToMany(() => CartItem, item => item.cart)
     items!: CartItem[];
 
-    @CreateDateColumn()
+    @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt!: Date;
 
-    @UpdateDateColumn()
+    @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
     updatedAt!: Date;
 }

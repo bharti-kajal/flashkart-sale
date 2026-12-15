@@ -24,7 +24,7 @@ export class User {
     @Column({ type: 'varchar', length: 150, unique: true })
     email!: string;
 
-    @Column({ type: 'varchar', length: 255 })
+    @Column({ type: 'varchar', length: 255, select: false })
     password!: string;
 
     @OneToMany(() => Cart, cart => cart.user)
@@ -36,9 +36,9 @@ export class User {
     @OneToMany(() => Reservation, reservation => reservation.user)
     reservations!: Reservation[];
 
-    @CreateDateColumn()
+    @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt!: Date;
 
-    @UpdateDateColumn()
+    @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
     updatedAt!: Date;
 }
