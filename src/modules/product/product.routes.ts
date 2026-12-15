@@ -8,7 +8,22 @@ const PRODUCT_CACHE_TTL_SECONDS = 60;
 const paramsSchema = z.object({ id: z.coerce.number().int().positive() });
 
 export const registerProductRoutes = async (app: FastifyInstance): Promise<void> => {
-    app.get('/products/:id', async (request, reply) => {
+    app.get(
+        '/products/:id',
+        {
+            schema: {
+                tags: ['Products'],
+                summary: 'Get product details and live available stock',
+                params: {
+                    type: 'object',
+                    required: ['id'],
+                    properties: {
+                        id: { type: 'integer', minimum: 1, description: 'Product ID' },
+                    },
+                },
+            },
+        },
+        async (request, reply) => {
         const { id } = paramsSchema.parse(request.params);
         const detailsKey = REDIS_KEYS.productDetails(id);
         const stockKey = REDIS_KEYS.productStock(id);
@@ -54,5 +69,6 @@ export const registerProductRoutes = async (app: FastifyInstance): Promise<void>
 
         await redisClient.set(detailsKey, JSON.stringify(payload), { EX: PRODUCT_CACHE_TTL_SECONDS });
         return reply.status(200).send({ data: payload, cacheHit: false });
-    });
+        },
+    );
 };
