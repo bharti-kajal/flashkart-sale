@@ -1,0 +1,48 @@
+{
+  "name": "flashkart-sale",
+  "version": "1.0.0",
+  "description": "A scalable backend application designed to handle flash sales where thousands of users attempt to purchase limited-stock products simultaneously.",
+  "main": "index.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "migration:generate": "typeorm-ts-node-esm migration:generate",
+    "migration:run": "typeorm-ts-node-esm migration:run",
+    "migration:revert": "typeorm-ts-node-esm migration:revert"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bharti-kajal/flashkart-sale.git"
+  },
+  "keywords": [],
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/bharti-kajal/flashkart-sale/issues"
+  },
+  "homepage": "https://github.com/bharti-kajal/flashkart-sale#readme",
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.0",
+    "bcrypt": "^6.0.0",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.9",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "redis": "^6.4.0",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^1.1.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.12",
+    "nodemon": "^3.1.14",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.23.16",
+    "typeorm-ts-node-esm": "^0.3.20",
+    "typescript": "^7.0.2"
+  }
+}
