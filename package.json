@@ -7,9 +7,9 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "migration:generate": "typeorm-ts-node-esm migration:generate",
-    "migration:run": "typeorm-ts-node-esm migration:run",
-    "migration:revert": "typeorm-ts-node-esm migration:revert"
+    "migration:generate": "typeorm-ts-node-esm migration:generate -d src/config/database.ts",
+    "migration:run": "typeorm-ts-node-esm migration:run -d src/config/database.ts",
+    "migration:revert": "typeorm-ts-node-esm migration:revert -d src/config/database.ts"
   },
   "repository": {
     "type": "git",

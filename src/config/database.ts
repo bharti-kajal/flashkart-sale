@@ -11,16 +11,24 @@ import { OrderItem } from '../entities/order-item.entity.js';
 
 dotenv.config();
 
+const isProduction = process.env.NODE_ENV === 'production';
+
 export const AppDataSource = new DataSource({
     type: 'postgres',
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT),
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT) || 5432,
     username: process.env.DB_USERNAME,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_DATABASE,
 
     synchronize: false,
-    logging: true,
+    logging: process.env.NODE_ENV === 'development',
+
+    extra: {
+        max: Number(process.env.DB_POOL_MAX) || 20,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 5000,
+    },
 
     entities: [
         User,
@@ -32,5 +40,9 @@ export const AppDataSource = new DataSource({
         OrderItem,
     ],
 
-    migrations: ['src/database/migrations/*.ts'],
+    migrations: [
+        isProduction
+            ? 'dist/database/migrations/*.js'
+            : 'src/database/migrations/*.ts',
+    ],
 });
