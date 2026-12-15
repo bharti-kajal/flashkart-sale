@@ -178,6 +178,27 @@ export const releaseExpiredReservations = async (): Promise<number> => {
                      WHERE id = $2`,
                     [expiredQty, productId],
                 );
+                await manager.query(
+                    `DELETE FROM cart_items ci
+                     USING carts c
+                     WHERE ci.cart_id = c.id
+                       AND c.user_id = $1
+                       AND c.status = 'ACTIVE'
+                       AND ci.product_id = $2
+                       AND ci.quantity <= $3`,
+                    [userId, productId, expiredQty],
+                );
+                await manager.query(
+                    `UPDATE cart_items ci
+                     SET quantity = ci.quantity - $3, updated_at = NOW()
+                     FROM carts c
+                     WHERE ci.cart_id = c.id
+                       AND c.user_id = $1
+                       AND c.status = 'ACTIVE'
+                       AND ci.product_id = $2
+                       AND ci.quantity > $3`,
+                    [userId, productId, expiredQty],
+                );
                 await redisClient.del(REDIS_KEYS.productDetails(productId));
             }
         });

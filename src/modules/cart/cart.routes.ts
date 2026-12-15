@@ -13,15 +13,15 @@ export const registerCartRoutes = async (app: FastifyInstance): Promise<void> =>
         '/cart/reserve',
         {
             schema: {
-                tags: ['Cart'],
-                summary: 'Atomically reserve product stock for 5 minutes',
+                tags: ['Stock Reservation API'],
+                summary: 'Stock Reservation API — Reserve stock atomically for 5 minutes',
                 body: {
                     type: 'object',
                     required: ['userId', 'productId'],
                     properties: {
-                        userId: { type: 'integer', minimum: 1, example: 1 },
-                        productId: { type: 'integer', minimum: 1, example: 1 },
-                        quantity: { type: 'integer', minimum: 1, maximum: 10, default: 1, example: 1 },
+                        userId: { type: 'integer', minimum: 1 },
+                        productId: { type: 'integer', minimum: 1 },
+                        quantity: { type: 'integer', minimum: 1, maximum: 10, default: 1 },
                     },
                 },
             },
