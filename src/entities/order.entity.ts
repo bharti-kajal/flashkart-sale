@@ -35,7 +35,7 @@ export class Order {
     @PrimaryGeneratedColumn()
     id!: number;
 
-    @Column({ name: 'user_id' })
+    @Column({ name: 'user_id', type: 'integer' })
     userId!: number;
 
     @ManyToOne(() => User, user => user.orders, {

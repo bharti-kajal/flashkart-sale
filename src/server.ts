@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
@@ -18,6 +19,7 @@ const startServer = async (): Promise<void> => {
 
     try {
         await AppDataSource.initialize();
+        await AppDataSource.runMigrations();
         await connectRedis();
         await warmProductStockCache();
         stopSweeper = startReservationExpirySweeper(5000);

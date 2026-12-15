@@ -42,7 +42,7 @@ export class Product {
     @Column({ name: 'sold_stock', type: 'integer', default: 0 })
     soldStock!: number;
 
-    @VersionColumn()
+    @VersionColumn({ default: 1 })
     version!: number;
 
     @OneToMany(() => CartItem, item => item.product)

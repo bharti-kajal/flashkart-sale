@@ -8,10 +8,9 @@ import { CartItem } from '../entities/cart-item.entity.js';
 import { Reservation } from '../entities/reservation.entity.js';
 import { Order } from '../entities/order.entity.js';
 import { OrderItem } from '../entities/order-item.entity.js';
+import { SeedFlashSaleData1700000000001 } from '../database/migrations/1700000000001-SeedFlashSaleData.js';
 
 dotenv.config();
-
-const isProduction = process.env.NODE_ENV === 'production';
 
 export const AppDataSource = new DataSource({
     type: 'postgres',
@@ -40,9 +39,5 @@ export const AppDataSource = new DataSource({
         OrderItem,
     ],
 
-    migrations: [
-        isProduction
-            ? 'dist/database/migrations/*.js'
-            : 'src/database/migrations/*.ts',
-    ],
+    migrations: [SeedFlashSaleData1700000000001],
 });

@@ -8,8 +8,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "migration:generate": "typeorm-ts-node-esm migration:generate -d src/config/database.ts",
-    "migration:run": "typeorm-ts-node-esm migration:run -d src/config/database.ts",
-    "migration:revert": "typeorm-ts-node-esm migration:revert -d src/config/database.ts"
+    "migration:run": "tsx src/database/migrate.ts run",
+    "migration:revert": "tsx src/database/migrate.ts revert"
   },
   "repository": {
     "type": "git",

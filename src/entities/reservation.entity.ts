@@ -31,7 +31,7 @@ export class Reservation {
     @PrimaryGeneratedColumn()
     id!: number;
 
-    @Column({ name: 'user_id' })
+    @Column({ name: 'user_id', type: 'integer' })
     userId!: number;
 
     @ManyToOne(() => User, user => user.reservations, {
@@ -40,7 +40,7 @@ export class Reservation {
     @JoinColumn({ name: 'user_id' })
     user!: User;
 
-    @Column({ name: 'product_id' })
+    @Column({ name: 'product_id', type: 'integer' })
     productId!: number;
 
     @ManyToOne(() => Product, product => product.reservations, {

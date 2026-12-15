@@ -25,7 +25,7 @@ export class CartItem {
     @PrimaryGeneratedColumn()
     id!: number;
 
-    @Column({ name: 'cart_id' })
+    @Column({ name: 'cart_id', type: 'integer' })
     cartId!: number;
 
     @ManyToOne(() => Cart, cart => cart.items, {
@@ -34,7 +34,7 @@ export class CartItem {
     @JoinColumn({ name: 'cart_id' })
     cart!: Cart;
 
-    @Column({ name: 'product_id' })
+    @Column({ name: 'product_id', type: 'integer' })
     productId!: number;
 
     @ManyToOne(() => Product, product => product.cartItems, {

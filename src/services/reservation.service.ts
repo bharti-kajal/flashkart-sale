@@ -82,7 +82,7 @@ export const reserveStock = async ({ userId, productId, quantity }: ReserveStock
         const saved = await AppDataSource.transaction(async (manager) => {
             const [updatedProducts] = (await manager.query(
                 `UPDATE products
-                 SET stock = stock - $1, reserved_stock = reserved_stock + $1, updated_at = NOW()
+                 SET stock = stock - $1, reserved_stock = reserved_stock + $1, version = version + 1, updated_at = NOW()
                  WHERE id = $2 AND stock >= $1
                  RETURNING price`,
                 [quantity, productId],
@@ -174,7 +174,7 @@ export const releaseExpiredReservations = async (): Promise<number> => {
             if (expiredQty > 0) {
                 await manager.query(
                     `UPDATE products
-                     SET stock = stock + $1, reserved_stock = GREATEST(reserved_stock - $1, 0), updated_at = NOW()
+                     SET stock = stock + $1, reserved_stock = GREATEST(reserved_stock - $1, 0), version = version + 1, updated_at = NOW()
                      WHERE id = $2`,
                     [expiredQty, productId],
                 );
