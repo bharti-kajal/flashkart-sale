@@ -61,3 +61,21 @@ end
 
 return 1
 `;
+
+/**
+ * Atomically finalizes a confirmed reservation on successful checkout:
+ * removes the active user reservation key and expiry ZSET entry WITHOUT
+ * returning stock to the available counter (since the units are now sold).
+ */
+export const FINALIZE_RESERVATION_LUA = `
+local activeVal = redis.call('GET', KEYS[1])
+if activeVal and string.find(activeVal, ARGV[2], 1, true) then
+    redis.call('DEL', KEYS[1])
+end
+
+if ARGV[1] ~= '' then
+    return redis.call('ZREM', KEYS[2], ARGV[1])
+end
+
+return 0
+`;

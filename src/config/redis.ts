@@ -24,6 +24,10 @@ export const REDIS_KEYS = {
     userReservation: (userId: number, productId: number): string =>
         `flashkart:reservation:user:${userId}:product:${productId}`,
     reservationExpiryZSet: 'flashkart:reservations:expiry',
+    checkoutIdempotency: (userId: number, key: string): string =>
+        `flashkart:idempotency:order:${userId}:${key}`,
+    checkoutLock: (userId: number, key: string): string =>
+        `flashkart:lock:checkout:${userId}:${key}`,
 };
 
 /**

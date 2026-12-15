@@ -21,6 +21,10 @@ export const registerSwagger = async (app: FastifyInstance): Promise<void> => {
                     name: 'Stock Reservation API',
                     description: 'Atomic 5-minute stock reservation using Redis Lua scripts',
                 },
+                {
+                    name: 'Checkout API',
+                    description: 'Transactional order checkout with idempotency and rollback',
+                },
             ],
         },
     });
