@@ -2,16 +2,14 @@
 
 A flash-sale backend built with Node.js, TypeScript, Fastify, TypeORM, PostgreSQL, and Redis—designed to prevent overselling, expire reservations in 5 minutes, authenticate users with JWT, and keep payment processing outside database transactions.
 
----
 
 ## Tech Stack
 
-- **Runtime & API:** Node.js, TypeScript, Fastify, Zod
-- **Database:** PostgreSQL, TypeORM (with migrations)
-- **Cache & Locking:** Redis (Lua atomic stock reservation, TTL expiry, distributed locks)
-- **Auth & Docs:** JWT (`bcrypt` + `jsonwebtoken`), Swagger UI
+- Runtime & API: Node.js, TypeScript, Fastify, Zod
+- Database: PostgreSQL, TypeORM (with migrations)
+- Cache & Locking: Redis (Lua atomic stock reservation, TTL expiry, distributed locks)
+- Auth & Docs: JWT (`bcrypt` + `jsonwebtoken`), Swagger UI
 
----
 
 ## Setup Steps
 
@@ -53,10 +51,10 @@ npm start
 
 Once the server is running, open Swagger UI in your browser:
 
-**`http://localhost:3000/`**
+`http://localhost:3000/`
 
 1. Call `POST /auth/register` (or `POST /auth/login`) in Swagger to get a JWT `token`.
-2. Click **Authorize** at the top of Swagger UI and paste the token (`Bearer` auth).
+2. Click Authorize at the top of Swagger UI and paste the token (`Bearer` auth).
 3. Test `GET /products`, `PATCH /products/{id}`, `POST /cart/reserve`, `POST /order/checkout`, and `GET /health` directly from Swagger.
 
 ---
