@@ -11,19 +11,29 @@ export const registerSwagger = async (app: FastifyInstance): Promise<void> => {
             info: {
                 title: 'FlashKart – Stock Reservation & Flash Sale API',
                 description:
-                    'Backend API for atomic stock reservation (5-minute TTL), product caching, and concurrency-safe checkout.',
+                    'Backend API for JWT-authenticated atomic stock reservation (5-minute TTL), product caching, and payment-safe transactional checkout.',
                 version: '1.0.0',
+            },
+            components: {
+                securitySchemes: {
+                    bearerAuth: {
+                        type: 'http',
+                        scheme: 'bearer',
+                        bearerFormat: 'JWT',
+                    },
+                },
             },
             tags: [
                 { name: 'System', description: 'Service health and status' },
-                { name: 'Products', description: 'Product catalog and live stock' },
+                { name: 'Auth', description: 'User registration, login, and JWT identity' },
+                { name: 'Products', description: 'Product catalog, live stock, and updates' },
                 {
                     name: 'Stock Reservation API',
                     description: 'Atomic 5-minute stock reservation using Redis Lua scripts',
                 },
                 {
                     name: 'Checkout API',
-                    description: 'Transactional order checkout with idempotency and rollback',
+                    description: 'Idempotent checkout with out-of-transaction payment and rollback',
                 },
             ],
         },

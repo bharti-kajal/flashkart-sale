@@ -2,11 +2,13 @@
   "name": "flashkart-sale",
   "version": "1.0.0",
   "description": "A scalable backend application designed to handle flash sales where thousands of users attempt to purchase limited-stock products simultaneously.",
-  "main": "index.js",
+  "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "test": "node --import tsx --test tests/unit/*.test.ts",
+    "test:e2e": "tsx tests/e2e/flashsale.e2e.ts",
     "migration:generate": "typeorm-ts-node-esm migration:generate -d src/config/database.ts",
     "migration:run": "tsx src/database/migrate.ts run",
     "migration:revert": "tsx src/database/migrate.ts revert"

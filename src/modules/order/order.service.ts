@@ -1,9 +1,20 @@
 import { AppDataSource } from '../../config/database.js';
-import { REDIS_KEYS, redisClient } from '../../config/redis.js';
+import {
+    acquireRedisLock,
+    IDEMPOTENCY_TTL_SECONDS,
+    REDIS_KEYS,
+    redisClient,
+    releaseRedisLock,
+} from '../../config/redis.js';
 import { AppError } from '../../middleware/error-handler.js';
-import { FINALIZE_RESERVATION_LUA, RELEASE_RESERVATION_LUA } from '../../redis/reservation.scripts.js';
-
-const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
+import { FINALIZE_RESERVATION_LUA } from '../../redis/reservation.scripts.js';
+import { invalidateProductCache } from '../product/product.service.js';
+import {
+    getRedisReservationRef,
+    releaseRedisReservationEntry,
+    releaseReservationDbState,
+} from '../reservation/reservation.service.js';
+import { processPayment } from './payment.service.js';
 
 export interface CheckoutInput {
     userId: number;
@@ -12,7 +23,7 @@ export interface CheckoutInput {
     simulatePaymentFailure?: boolean;
 }
 
-interface OrderResponseData {
+export interface OrderResponseData {
     orderId: number;
     reservationId: number;
     userId: number;
@@ -25,27 +36,6 @@ interface OrderResponseData {
     createdAt: string;
 }
 
-const getRedisReservationRef = async (
-    userId: number,
-    productId: number,
-): Promise<{ quantity: number; token: string; member: string } | null> => {
-    if (!redisClient.isOpen) return null;
-    const raw = await redisClient.get(REDIS_KEYS.userReservation(userId, productId));
-    if (!raw) return null;
-
-    try {
-        const parsed = JSON.parse(raw) as { quantity?: number; token?: string };
-        if (!parsed.quantity || !parsed.token) return null;
-        return {
-            quantity: parsed.quantity,
-            token: parsed.token,
-            member: `${userId}:${productId}:${parsed.quantity}:${parsed.token}`,
-        };
-    } catch {
-        return null;
-    }
-};
-
 const finalizeRedisReservation = async (userId: number, productId: number): Promise<void> => {
     if (!redisClient.isOpen) return;
     const ref = await getRedisReservationRef(userId, productId);
@@ -55,18 +45,26 @@ const finalizeRedisReservation = async (userId: number, productId: number): Prom
             arguments: [ref.member, ref.token],
         });
     }
-    await redisClient.del(REDIS_KEYS.productDetails(productId));
+    await invalidateProductCache(productId);
 };
 
 const releaseReservationInDbAndRedis = async (
     reservationId: number,
     userId: number,
     targetStatus: 'CANCELLED' | 'EXPIRED',
+    failedOrderId?: number,
 ): Promise<void> => {
     let productId: number | null = null;
     let quantity = 0;
 
     await AppDataSource.transaction(async (manager) => {
+        if (failedOrderId !== undefined) {
+            await manager.query(
+                `UPDATE orders SET status = 'FAILED', updated_at = NOW() WHERE id = $1 AND status = 'PENDING'`,
+                [failedOrderId],
+            );
+        }
+
         const [updated] = (await manager.query(
             `UPDATE reservations
              SET status = $1, updated_at = NOW()
@@ -80,50 +78,15 @@ const releaseReservationInDbAndRedis = async (
         productId = updated[0].product_id;
         quantity = Number(updated[0].quantity);
 
-        await manager.query(
-            `UPDATE products
-             SET stock = stock + $1, reserved_stock = GREATEST(reserved_stock - $1, 0), version = version + 1, updated_at = NOW()
-             WHERE id = $2`,
-            [quantity, productId],
-        );
-
-        await manager.query(
-            `DELETE FROM cart_items ci
-             USING carts c
-             WHERE ci.cart_id = c.id
-               AND c.user_id = $1
-               AND c.status = 'ACTIVE'
-               AND ci.product_id = $2
-               AND ci.quantity <= $3`,
-            [userId, productId, quantity],
-        );
-
-        await manager.query(
-            `UPDATE cart_items ci
-             SET quantity = ci.quantity - $3, updated_at = NOW()
-             FROM carts c
-             WHERE ci.cart_id = c.id
-               AND c.user_id = $1
-               AND c.status = 'ACTIVE'
-               AND ci.product_id = $2
-               AND ci.quantity > $3`,
-            [userId, productId, quantity],
-        );
+        await releaseReservationDbState(manager, { userId, productId, quantity });
     });
 
     if (productId !== null && redisClient.isOpen) {
         const ref = await getRedisReservationRef(userId, productId);
         if (ref) {
-            await redisClient.eval(RELEASE_RESERVATION_LUA, {
-                keys: [
-                    REDIS_KEYS.productStock(productId),
-                    REDIS_KEYS.userReservation(userId, productId),
-                    REDIS_KEYS.reservationExpiryZSet,
-                ],
-                arguments: [String(quantity), ref.member, ref.token],
-            });
+            await releaseRedisReservationEntry(productId, userId, quantity, ref.member, ref.token);
         }
-        await redisClient.del(REDIS_KEYS.productDetails(productId));
+        await invalidateProductCache(productId);
     }
 };
 
@@ -161,7 +124,7 @@ const findExistingOrderByIdempotency = async (
         createdAt: new Date(rows[0].createdAt).toISOString(),
     };
 
-    if (redisClient.isOpen) {
+    if (existing.status === 'CONFIRMED' && redisClient.isOpen) {
         await redisClient.set(
             REDIS_KEYS.checkoutIdempotency(userId, idempotencyKey),
             JSON.stringify(existing),
@@ -172,9 +135,23 @@ const findExistingOrderByIdempotency = async (
     return existing;
 };
 
+const handleExistingOrderStatus = (existing: OrderResponseData): { idempotentReplay: boolean; data: OrderResponseData } => {
+    if (existing.status === 'CONFIRMED') {
+        return { idempotentReplay: true, data: existing };
+    }
+    if (existing.status === 'PENDING') {
+        throw new AppError(409, 'CHECKOUT_IN_PROGRESS', 'Checkout is already in progress for this idempotency key.');
+    }
+    throw new AppError(
+        409,
+        'ORDER_ALREADY_FAILED',
+        `Previous checkout attempt for this idempotency key ended with status ${existing.status}. Use a new reservation and idempotency key.`,
+    );
+};
+
 /**
- * Validates a 5-minute reservation, converts it into a confirmed order inside a
- * PostgreSQL transaction, enforces idempotency, and releases the reservation on failure.
+ * Validates a 5-minute reservation, creates a PENDING order in a short DB transaction,
+ * executes payment outside DB transactions, and confirms or rolls back atomically.
  */
 export const checkoutOrder = async ({
     userId,
@@ -184,24 +161,30 @@ export const checkoutOrder = async ({
 }: CheckoutInput): Promise<{ idempotentReplay: boolean; data: OrderResponseData }> => {
     const existingBefore = await findExistingOrderByIdempotency(userId, idempotencyKey);
     if (existingBefore) {
-        return { idempotentReplay: true, data: existingBefore };
+        return handleExistingOrderStatus(existingBefore);
     }
 
     const lockKey = REDIS_KEYS.checkoutLock(userId, idempotencyKey);
-    const lockAcquired = redisClient.isOpen
-        ? await redisClient.set(lockKey, '1', { NX: true, EX: 30 })
-        : 'OK';
+    const lockToken = await acquireRedisLock(lockKey, 30);
 
-    if (!lockAcquired) {
+    if (!lockToken) {
         const racedOrder = await findExistingOrderByIdempotency(userId, idempotencyKey);
-        if (racedOrder) return { idempotentReplay: true, data: racedOrder };
+        if (racedOrder) return handleExistingOrderStatus(racedOrder);
         throw new AppError(409, 'CHECKOUT_IN_PROGRESS', 'Checkout is already in progress for this idempotency key.');
     }
 
-    let shouldReleaseOnFailure = false;
+    let preparedOrder: {
+        orderId: number;
+        productId: number;
+        quantity: number;
+        unitPrice: string;
+        totalAmount: string;
+        createdAt: Date;
+    } | null = null;
 
     try {
-        const orderData = await AppDataSource.transaction(async (manager) => {
+        // Phase 1: Short transaction to validate reservation and insert PENDING order
+        preparedOrder = await AppDataSource.transaction(async (manager) => {
             const reservations = (await manager.query(
                 `SELECT id, user_id, product_id, quantity, status, expires_at
                  FROM reservations
@@ -210,7 +193,7 @@ export const checkoutOrder = async ({
                 [reservationId],
             )) as Array<{
                 id: number;
-                user_id: number;
+                user_id: number | null;
                 product_id: number;
                 quantity: number;
                 status: string;
@@ -235,13 +218,9 @@ export const checkoutOrder = async ({
                 throw new AppError(409, 'RESERVATION_EXPIRED', 'Reservation has expired. Please reserve again.');
             }
 
-            const products = (await manager.query(
-                `SELECT id, price, reserved_stock
-                 FROM products
-                 WHERE id = $1
-                 FOR UPDATE`,
-                [reservation.product_id],
-            )) as Array<{ id: number; price: string; reserved_stock: number }>;
+            const products = (await manager.query(`SELECT id, price FROM products WHERE id = $1`, [
+                reservation.product_id,
+            ])) as Array<{ id: number; price: string }>;
 
             if (!products.length) {
                 throw new AppError(404, 'PRODUCT_NOT_FOUND', `Product ${reservation.product_id} not found.`);
@@ -263,11 +242,40 @@ export const checkoutOrder = async ({
                 [order.id, reservation.product_id, reservation.quantity, unitPrice],
             );
 
-            // Payment step happens inside transaction; failure triggers automatic DB rollback
-            shouldReleaseOnFailure = true;
-            if (simulatePaymentFailure) {
-                throw new AppError(402, 'PAYMENT_FAILED', 'Payment declined. Order rolled back and reservation released.');
+            return {
+                orderId: order.id,
+                productId: reservation.product_id,
+                quantity: Number(reservation.quantity),
+                unitPrice,
+                totalAmount,
+                createdAt: order.created_at,
+            };
+        });
+
+        // Phase 2: External payment call strictly OUTSIDE any PostgreSQL transaction
+        await processPayment({
+            orderId: preparedOrder.orderId,
+            userId,
+            amount: preparedOrder.totalAmount,
+            simulatePaymentFailure,
+        });
+
+        // Phase 3: Short transaction to finalize stock, reservation, order, and cart
+        const orderData = await AppDataSource.transaction(async (manager) => {
+            const lockedReservations = (await manager.query(
+                `SELECT status FROM reservations WHERE id = $1 FOR UPDATE`,
+                [reservationId],
+            )) as Array<{ status: string }>;
+
+            if (!lockedReservations.length || lockedReservations[0].status !== 'PENDING') {
+                throw new AppError(
+                    409,
+                    'RESERVATION_EXPIRED',
+                    'Reservation was released before payment confirmation completed.',
+                );
             }
+
+            await manager.query(`SELECT id FROM products WHERE id = $1 FOR UPDATE`, [preparedOrder!.productId]);
 
             await manager.query(
                 `UPDATE products
@@ -276,7 +284,7 @@ export const checkoutOrder = async ({
                      version = version + 1,
                      updated_at = NOW()
                  WHERE id = $2`,
-                [reservation.quantity, reservation.product_id],
+                [preparedOrder!.quantity, preparedOrder!.productId],
             );
 
             await manager.query(
@@ -286,7 +294,7 @@ export const checkoutOrder = async ({
 
             await manager.query(
                 `UPDATE orders SET status = 'CONFIRMED', updated_at = NOW() WHERE id = $1`,
-                [order.id],
+                [preparedOrder!.orderId],
             );
 
             await manager.query(
@@ -297,7 +305,7 @@ export const checkoutOrder = async ({
                    AND c.status = 'ACTIVE'
                    AND ci.product_id = $2
                    AND ci.quantity <= $3`,
-                [userId, reservation.product_id, reservation.quantity],
+                [userId, preparedOrder!.productId, preparedOrder!.quantity],
             );
 
             await manager.query(
@@ -310,16 +318,16 @@ export const checkoutOrder = async ({
             );
 
             return {
-                orderId: order.id,
+                orderId: preparedOrder!.orderId,
                 reservationId,
                 userId,
-                productId: reservation.product_id,
-                quantity: reservation.quantity,
-                unitPrice,
-                totalAmount,
+                productId: preparedOrder!.productId,
+                quantity: preparedOrder!.quantity,
+                unitPrice: preparedOrder!.unitPrice,
+                totalAmount: preparedOrder!.totalAmount,
                 status: 'CONFIRMED',
                 idempotencyKey,
-                createdAt: new Date(order.created_at).toISOString(),
+                createdAt: new Date(preparedOrder!.createdAt).toISOString(),
             } satisfies OrderResponseData;
         });
 
@@ -336,20 +344,18 @@ export const checkoutOrder = async ({
         return { idempotentReplay: false, data: orderData };
     } catch (error) {
         if (error instanceof AppError && error.code === 'RESERVATION_EXPIRED') {
-            await releaseReservationInDbAndRedis(reservationId, userId, 'EXPIRED');
-        } else if (shouldReleaseOnFailure) {
-            await releaseReservationInDbAndRedis(reservationId, userId, 'CANCELLED');
+            await releaseReservationInDbAndRedis(reservationId, userId, 'EXPIRED', preparedOrder?.orderId);
+        } else if (preparedOrder !== null) {
+            await releaseReservationInDbAndRedis(reservationId, userId, 'CANCELLED', preparedOrder.orderId);
         } else {
             const pgErr = error as { code?: string };
             if (pgErr.code === '23505') {
                 const replay = await findExistingOrderByIdempotency(userId, idempotencyKey);
-                if (replay) return { idempotentReplay: true, data: replay };
+                if (replay) return handleExistingOrderStatus(replay);
             }
         }
         throw error;
     } finally {
-        if (redisClient.isOpen) {
-            await redisClient.del(lockKey);
-        }
+        await releaseRedisLock(lockKey, lockToken);
     }
 };

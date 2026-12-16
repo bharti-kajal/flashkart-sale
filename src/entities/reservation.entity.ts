@@ -25,20 +25,26 @@ export enum ReservationStatus {
 @Index(['productId', 'status', 'expiresAt'])
 @Index(['userId', 'status'])
 @Index(['userId', 'productId', 'status'])
+@Index('IDX_reservations_guest_product_status', ['guestId', 'productId', 'status'])
 @Check('"quantity" > 0')
+@Check('CHK_reservations_actor', '("user_id" IS NOT NULL) OR ("guest_id" IS NOT NULL)')
 export class Reservation {
 
     @PrimaryGeneratedColumn()
     id!: number;
 
-    @Column({ name: 'user_id', type: 'integer' })
-    userId!: number;
+    @Column({ name: 'user_id', type: 'integer', nullable: true })
+    userId!: number | null;
 
     @ManyToOne(() => User, user => user.reservations, {
+        nullable: true,
         onDelete: 'RESTRICT'
     })
     @JoinColumn({ name: 'user_id' })
-    user!: User;
+    user!: User | null;
+
+    @Column({ name: 'guest_id', type: 'varchar', length: 100, nullable: true })
+    guestId!: string | null;
 
     @Column({ name: 'product_id', type: 'integer' })
     productId!: number;

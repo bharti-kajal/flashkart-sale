@@ -1,10 +1,10 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { requireAuth } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/error-handler.js';
 import { checkoutOrder } from './order.service.js';
 
 const checkoutBodySchema = z.object({
-    userId: z.coerce.number().int().positive(),
     reservationId: z.coerce.number().int().positive(),
     idempotencyKey: z.string().trim().min(1).max(128).optional(),
     simulatePaymentFailure: z.boolean().optional().default(false),
@@ -14,9 +14,11 @@ export const registerOrderRoutes = async (app: FastifyInstance): Promise<void> =
     app.post(
         '/order/checkout',
         {
+            preHandler: [requireAuth],
             schema: {
                 tags: ['Checkout API'],
-                summary: 'Checkout API — Convert reservation into order with transaction & idempotency',
+                summary: 'Checkout API — Convert reservation into order with idempotency (authenticated)',
+                security: [{ bearerAuth: [] }],
                 headers: {
                     type: 'object',
                     properties: {
@@ -30,9 +32,8 @@ export const registerOrderRoutes = async (app: FastifyInstance): Promise<void> =
                 },
                 body: {
                     type: 'object',
-                    required: ['userId', 'reservationId'],
+                    required: ['reservationId'],
                     properties: {
-                        userId: { type: 'integer', minimum: 1 },
                         reservationId: { type: 'integer', minimum: 1 },
                         idempotencyKey: {
                             type: 'string',
@@ -43,7 +44,7 @@ export const registerOrderRoutes = async (app: FastifyInstance): Promise<void> =
                         simulatePaymentFailure: {
                             type: 'boolean',
                             default: false,
-                            description: 'Set true to test transaction rollback and reservation release',
+                            description: 'Set true to test payment failure and reservation release',
                         },
                     },
                 },
@@ -52,8 +53,7 @@ export const registerOrderRoutes = async (app: FastifyInstance): Promise<void> =
         async (request, reply) => {
             const body = checkoutBodySchema.parse(request.body);
             const headerKey = request.headers['idempotency-key'];
-            const idempotencyKey =
-                (typeof headerKey === 'string' && headerKey.trim()) || body.idempotencyKey;
+            const idempotencyKey = (typeof headerKey === 'string' && headerKey.trim()) || body.idempotencyKey;
 
             if (!idempotencyKey) {
                 throw new AppError(
@@ -64,7 +64,7 @@ export const registerOrderRoutes = async (app: FastifyInstance): Promise<void> =
             }
 
             const result = await checkoutOrder({
-                userId: body.userId,
+                userId: request.user!.id,
                 reservationId: body.reservationId,
                 idempotencyKey,
                 simulatePaymentFailure: body.simulatePaymentFailure,

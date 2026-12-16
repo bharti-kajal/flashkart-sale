@@ -27,22 +27,29 @@ export enum OrderStatus {
 
 @Entity('orders')
 @Unique(['userId', 'idempotencyKey'])
+@Unique('UQ_orders_guest_idempotency', ['guestId', 'idempotencyKey'])
 @Index(['userId', 'createdAt'])
+@Index('IDX_orders_guest_created', ['guestId', 'createdAt'])
 @Index(['status'])
 @Check('"total_amount" >= 0')
+@Check('CHK_orders_actor', '("user_id" IS NOT NULL) OR ("guest_id" IS NOT NULL)')
 export class Order {
 
     @PrimaryGeneratedColumn()
     id!: number;
 
-    @Column({ name: 'user_id', type: 'integer' })
-    userId!: number;
+    @Column({ name: 'user_id', type: 'integer', nullable: true })
+    userId!: number | null;
 
     @ManyToOne(() => User, user => user.orders, {
+        nullable: true,
         onDelete: 'RESTRICT'
     })
     @JoinColumn({ name: 'user_id' })
-    user!: User;
+    user!: User | null;
+
+    @Column({ name: 'guest_id', type: 'varchar', length: 100, nullable: true })
+    guestId!: string | null;
 
     @Column({ name: 'reservation_id', type: 'integer', nullable: true })
     reservationId!: number | null;

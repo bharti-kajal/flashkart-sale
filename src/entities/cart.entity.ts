@@ -8,7 +8,8 @@ import {
     CreateDateColumn,
     UpdateDateColumn,
     JoinColumn,
-    Index
+    Index,
+    Check
 } from 'typeorm';
 
 import { User } from './user.entity.js';
@@ -22,19 +23,25 @@ export enum CartStatus {
 
 @Entity('carts')
 @Index(['userId', 'status'])
+@Index('IDX_carts_guest_status', ['guestId', 'status'])
+@Check('CHK_carts_actor', '("user_id" IS NOT NULL) OR ("guest_id" IS NOT NULL)')
 export class Cart {
 
     @PrimaryGeneratedColumn()
     id!: number;
 
-    @Column({ name: 'user_id', type: 'integer' })
-    userId!: number;
+    @Column({ name: 'user_id', type: 'integer', nullable: true })
+    userId!: number | null;
 
     @ManyToOne(() => User, user => user.carts, {
+        nullable: true,
         onDelete: 'CASCADE'
     })
     @JoinColumn({ name: 'user_id' })
-    user!: User;
+    user!: User | null;
+
+    @Column({ name: 'guest_id', type: 'varchar', length: 100, nullable: true })
+    guestId!: string | null;
 
     @Column({
         type: 'enum',

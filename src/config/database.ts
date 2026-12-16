@@ -9,6 +9,7 @@ import { Reservation } from '../entities/reservation.entity.js';
 import { Order } from '../entities/order.entity.js';
 import { OrderItem } from '../entities/order-item.entity.js';
 import { SeedFlashSaleData1700000000001 } from '../database/migrations/1700000000001-SeedFlashSaleData.js';
+import { GuestCheckoutSupport1700000000002 } from '../database/migrations/1700000000002-GuestCheckoutSupport.js';
 
 dotenv.config();
 
@@ -39,5 +40,5 @@ export const AppDataSource = new DataSource({
         OrderItem,
     ],
 
-    migrations: [SeedFlashSaleData1700000000001],
+    migrations: [SeedFlashSaleData1700000000001, GuestCheckoutSupport1700000000002],
 });
